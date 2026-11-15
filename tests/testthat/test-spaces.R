@@ -132,6 +132,7 @@ test_that("unknown dimensions give a clear error", {
 })
 
 test_that("columns of the data table can be used as imputation predictors", {
+  skip_on_cran()  # slow; run locally and on CI
   skip_if_not_installed("missForest")
   tr <- ex(FALSE)
   pred <- birds_traits[, paste0("Eigen.", 1:5)]
@@ -200,6 +201,7 @@ test_that("identical profiles get exactly FUn = 0 and are counted", {
 })
 
 test_that("the memory-lean PCoA gives the same result as ape::pcoa", {
+  skip_on_cran()  # slow; run locally and on CI
   for (tr in list(ex(), ex(FALSE))) {
     d <- trait_distance(tr)
     a <- ape::pcoa(d)

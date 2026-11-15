@@ -47,6 +47,7 @@ test_that("vectorised CorrelType equals one cor()/lm() per trait and axis", {
 })
 
 test_that("partial PCoA gives the same leading axes as the full PCoA", {
+  skip_on_cran()  # slow; run locally and on CI
   skip_if_not_installed("RSpectra")
   tr <- ex()
   full <- build_space(tr, max_axes = 6, envfit_perm = 0)

@@ -1,6 +1,17 @@
 ## Resubmission
 
-This is a resubmission. In this version I have:
+This is a resubmission. After the incoming pre-tests (overall check time of
+12 min on r-devel-windows), I have reduced the check time:
+
+* Tests: the slowest tests (shiny server workflows on the full example data,
+  equivalence tests between distance and PCoA engines, imputation with
+  external predictors) are skipped on CRAN with skip_on_cran(); they are run
+  locally and on GitHub Actions.
+* Vignette: the missForest imputation of the 2000 species is shown but not
+  run (eval = FALSE); the vignette now analyses the complete species only,
+  with few permutations and null-model iterations.
+
+In response to the previous review, I have also:
 
 * Written the references in the Description field as
   `authors (year) <doi:...>`, with years in parentheses.

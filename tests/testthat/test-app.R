@@ -1,4 +1,5 @@
 test_that("app server runs the full workflow on the example data", {
+  skip_on_cran()  # slow; run locally and on CI
   skip_if_not_installed("shiny")
   shiny::testServer(DisentFunSpaces:::app_server, {
     session$setInputs(src = "example", species_col = "species", iucn_col = "iucn", sep = ",")
@@ -58,6 +59,7 @@ test_that("app server runs the full workflow on the example data", {
 })
 
 test_that("app handles an uploaded semicolon CSV with guessed trait types", {
+  skip_on_cran()  # slow; run locally and on CI
   f <- tempfile(fileext = ".csv")
   d <- birds_traits[seq(1, 2000, by = 8), setdiff(names(birds_traits), c("order", "family"))]
   utils::write.table(d, f, sep = ";", row.names = FALSE)
@@ -79,6 +81,7 @@ test_that("app handles an uploaded semicolon CSV with guessed trait types", {
 })
 
 test_that("app imputes with predictor columns chosen from the data table", {
+  skip_on_cran()  # slow; run locally and on CI
   skip_if_not_installed("missForest")
   shiny::testServer(DisentFunSpaces:::app_server, {
     session$setInputs(src = "example", species_col = "species", iucn_col = "iucn", sep = ",")
@@ -98,6 +101,7 @@ test_that("app imputes with predictor columns chosen from the data table", {
 })
 
 test_that("app loads the full 8,413-species example with its trait table", {
+  skip_on_cran()  # slow; run locally and on CI
   shiny::testServer(DisentFunSpaces:::app_server, {
     session$setInputs(src = "example_all", species_col = "species", iucn_col = "iucn", sep = ",")
     expect_equal(nrow(raw()), 8413)
@@ -107,6 +111,7 @@ test_that("app loads the full 8,413-species example with its trait table", {
 })
 
 test_that("app uses the large-data settings (fast engine, partial PCoA, cores)", {
+  skip_on_cran()  # slow; run locally and on CI
   skip_if_not_installed("RSpectra")
   op <- options(DisentFunSpaces.app_large_n = 100); on.exit(options(op))
   shiny::testServer(DisentFunSpaces:::app_server, {
@@ -138,6 +143,7 @@ test_that("app uses the large-data settings (fast engine, partial PCoA, cores)",
 })
 
 test_that("app home page and export tab follow the session", {
+  skip_on_cran()  # slow; run locally and on CI
   shiny::testServer(DisentFunSpaces:::app_server, {
     session$setInputs(src = "example", species_col = "species", iucn_col = "iucn", sep = ",")
     expect_equal(which(steps_done()), 1L)
@@ -183,6 +189,7 @@ test_that("separator and decimal mark of text files are detected", {
 })
 
 test_that("app analyses indicator (0 / 1) columns as non-exclusive groups", {
+  skip_on_cran()  # slow; run locally and on CI
   d <- birds_traits[seq(1, 2000, by = 5), setdiff(names(birds_traits), c("family", "iucn"))]
   d$Hunting <- as.numeric(d$order %in% c("Anseriformes", "Galliformes"))
   d$Pet <- as.numeric(d$order %in% c("Psittaciformes", "Galliformes"))
@@ -243,6 +250,7 @@ test_that("the Procrustes figure is drawn with a few traces, whatever the number
 })
 
 test_that("app accepts repeated species (records) and shows group centroids", {
+  skip_on_cran()  # slow; run locally and on CI
   f <- tempfile(fileext = ".csv")
   d <- birds_traits[1:200, setdiff(names(birds_traits), c("family"))]
   d <- rbind(d, d[1:30, ])
@@ -280,6 +288,7 @@ test_that("app accepts repeated species (records) and shows group centroids", {
 })
 
 test_that("app bulk assignment adds, removes and replaces dimensions", {
+  skip_on_cran()  # slow; run locally and on CI
   shiny::testServer(DisentFunSpaces:::app_server, {
     session$setInputs(src = "example", species_col = "species", iucn_col = "iucn", sep = ",")
     lt <- rv$ti$trait[rv$ti$dimension == "Locomotion" & rv$ti$use][1]

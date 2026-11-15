@@ -71,24 +71,29 @@ traits
 
 Reproduction traits have many missing values (from 26 % for clutch size to
 73 % for longevity and body length; adult body mass is complete);
-`r sum(stats::complete.cases(traits$data))` species are complete. As in the published analysis, missing values are
+`r sum(stats::complete.cases(traits$data))` species are complete. In the published analysis, missing values are
 imputed with missForest using the first ten phylogenetic eigenvectors as
 predictors (eigenvectors can also be computed from `birds_tree` with
-`phylo = birds_tree`). Missing values could also be kept: the generalised
-Gower distance then uses, for each pair of species, the traits available for
-both (every pair of species of this example shares at least adult body mass,
-so the distance is always defined), but the reproduction space is then
-non-Euclidean. They could also be removed with `drop_incomplete()`.
+`phylo = birds_tree`). Imputing the 2000 species takes several minutes, so
+the code is shown but not run in this vignette:
 
-```{r}
+```{r, eval = FALSE}
 preds <- birds_traits[, paste0("Eigen.", 1:10)]
 rownames(preds) <- birds_traits$species
-if (requireNamespace("missForest", quietly = TRUE)) {
-  traits <- impute_traits(traits, covariates = preds, ntree = 50, seed = 1)
-  print(traits$imputation$oob)
-} else {
-  traits <- drop_incomplete(traits)   # fallback when missForest is not installed
-}
+traits_imputed <- impute_traits(traits, covariates = preds, ntree = 50, seed = 1)
+traits_imputed$imputation$oob   # out-of-bag imputation error
+```
+
+Missing values could also be kept: the generalised Gower distance then uses,
+for each pair of species, the traits available for both (every pair of
+species of this example shares at least adult body mass, so the distance is
+always defined), but the reproduction space is then non-Euclidean. To keep
+the vignette fast, the analyses below use the complete species only
+(`drop_incomplete()`); with the imputed traits, the same code reproduces the
+analysis of the 2000 species.
+
+```{r}
+traits <- drop_incomplete(traits)
 length(traits$species)
 ```
 
@@ -184,6 +189,7 @@ for these traits adds a `Beak` dimension:
 ti_beak <- birds_trait_info
 ti_beak$use <- TRUE
 tr_beak <- prepare_traits(birds_traits, ti_beak, species_col = "species")
+tr_beak <- subset_species(tr_beak, traits$species)   # species analysed above
 beak <- build_space(tr_beak, "Beak", envfit_perm = 0, engine = "fast")
 sp_beak <- structure(list(Locomotion = spaces$Locomotion, Diet = spaces$Diet, Beak = beak),
                      class = "fs_spaces")

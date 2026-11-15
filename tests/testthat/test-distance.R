@@ -8,6 +8,7 @@ test_that("variable weighting reproduces a single ade4::dist.ktab call (publishe
 })
 
 test_that("explicit equal weights give the same result as a single dist.ktab call", {
+  skip_on_cran()  # slow; run locally and on CI
   tr <- ex()
   tr2 <- tr; tr2$trait_info$weight[1] <- 1 + 1e-12   # forces the slow path
   expect_equal(as.vector(trait_distance(tr)), as.vector(trait_distance(tr2)), tolerance = 1e-8)
@@ -30,6 +31,7 @@ test_that("missing values are handled pairwise", {
 })
 
 test_that("fast and ade4 engines agree for every type, with missing values", {
+  skip_on_cran()  # slow; run locally and on CI
   # simulated data (all types): missing values in a continuous, a circular and
   # a multichoice trait, each dimension keeping at least one complete trait
   ts <- sim_tr(); ti <- ts$trait_info

@@ -13,6 +13,9 @@
   missing packages, `scripts/setup_environment.R` only lists them, and
   `run_all.R` neither changes the working directory nor calls
   `renv::restore()`.
+* Shorter checks: slow tests are skipped on CRAN, and the vignette runs on
+  the complete species (the imputation of the 2000 species is shown but not
+  run).
 * At most 2 cores are used when `_R_CHECK_LIMIT_CORES_` is set (Procrustes
   permutations, default of the application, `data.table::fread()`).
 

@@ -90,6 +90,7 @@ test_that("the full dataset has the structure of the example", {
 })
 
 test_that("all pairs of example species share traits in every dimension", {
+  skip_on_cran()  # slow; run locally and on CI
   tr <- prepare_traits(birds_traits, birds_trait_info, species_col = "species")
   for (dm in unique(tr$trait_info$dimension))
     expect_false(anyNA(trait_distance(tr, dm, engine = "fast")), label = dm)
@@ -119,6 +120,7 @@ test_that("repeated species are kept as records with their own identifiers", {
 })
 
 test_that("a trait can be assigned to several dimensions", {
+  skip_on_cran()  # slow; run locally and on CI
   tr0 <- ex()
   ti0 <- tr0$trait_info
   lt <- ti0$trait[ti0$dimension == "Locomotion" & ti0$type == "Q"][1]
