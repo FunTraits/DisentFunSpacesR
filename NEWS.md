@@ -1,5 +1,22 @@
 # DisentFunSpaces 0.8.1
 
+## Species metrics without IUCN categories
+
+* App, tab 6: an IUCN column name absent from the data (e.g. left over from a
+  previously loaded dataset) silently cancelled "Compute"; it is now treated
+  as "no IUCN column". A note in the tab says when FUSE and the extinction
+  scenarios are unavailable (no column, column not found, values that are not
+  IUCN categories, or some species without a category), and a warning is shown
+  when computing without IUCN categories.
+* `species_metrics_all()` warns when IUCN categories are missing or not
+  recognised (FUSE = NA for those species) and drops FUSE, with a warning,
+  when none is recognised; `compare_metrics()` gives an explicit error for
+  FUSE without IUCN categories.
+* Exported projects: the IUCN column is only written when it exists in the
+  data; `05_ANALYSIS_species_metrics.R` says when FUSE is skipped, and
+  `02_DATA_missing_values.R` no longer fails with "arguments imply differing
+  number of rows" when there is no missing value to impute.
+
 ## Changes requested by CRAN
 
 * DESCRIPTION: references written as `authors (year) <doi:...>`.

@@ -405,6 +405,7 @@ app_ui <- function() {
           shiny::selectInput("metric", "Metric compared across spaces", c("FUn", "FSp")),
           shiny::sliderInput("top", "Top proportion of species", 0.01, 0.5, 0.1, 0.01),
           shiny::actionButton("run_metrics", "Compute", class = "btn-primary w-100"),
+          shiny::uiOutput("iucn_note"),
           sh$p(class = "step-help",
             "FUn: sum of distances to the k nearest neighbours; FSp: distance to the centroid;",
             " both rescaled to [0, 1] within each space. FUSE = log(1 + P x FSp + P x FUn) with",
@@ -1033,8 +1034,38 @@ app_server <- function(input, output, session) {
     d <- raw()
     # after a new import, input$iucn_col / input$species_col may still hold the previous
     # dataset's column names until updateSelectInput() has round-tripped to the client
-    shiny::req(d, input$iucn_col %in% names(d), input$species_col %in% names(d))
+    shiny::req(d, input$species_col %in% names(d))
+    # a column name absent from the data (e.g. left over from a previous dataset) means
+    # no IUCN column: return NULL instead of req(), which silently cancelled tab 6
+    if (!input$iucn_col %in% names(d)) return(NULL)
     stats::setNames(toupper(as.character(d[[input$iucn_col]])), as.character(d[[input$species_col]]))
+  })
+  # status of the IUCN column, shown in tab 6
+  iucn_status <- shiny::reactive({
+    col <- input$iucn_col
+    if (is.null(col) || !nzchar(col))
+      return(list(ok = FALSE, msg = paste("No IUCN column selected (tab 1): FUn and FSp are computed,",
+                                          "but FUSE and the extinction scenarios need IUCN categories.")))
+    d <- raw()
+    if (is.null(d) || !col %in% names(d))
+      return(list(ok = FALSE, msg = sprintf(paste("The IUCN column '%s' is not in the data: FUn and FSp",
+        "are computed, but not FUSE nor the extinction scenarios. Select the right column in tab 1."), col)))
+    v <- toupper(trimws(as.character(d[[col]])))
+    rec <- !is.na(v) & v %in% names(iucn_probabilities())
+    if (!any(rec))
+      return(list(ok = FALSE, msg = sprintf(paste("No value of column '%s' is an IUCN category (LC, NT, VU,",
+        "EN, CR, DD; e.g. '%s'): FUSE and the extinction scenarios cannot be computed."), col,
+        paste(utils::head(unique(v[!is.na(v)]), 3), collapse = "', '"))))
+    if (!all(rec))
+      return(list(ok = TRUE, msg = sprintf(paste("%d of %d species have no recognised IUCN category",
+        "(missing, or not LC/NT/VU/EN/CR/DD): FUSE = NA and never removed in the extinction scenarios."),
+        sum(!rec), length(v))))
+    NULL
+  })
+  output$iucn_note <- shiny::renderUI({
+    st <- iucn_status(); if (is.null(st)) return(NULL)
+    sh$div(class = if (st$ok) "alert alert-info" else "alert alert-warning",
+           style = "font-size: 0.85rem; padding: 0.5rem 0.75rem; margin-top: 0.5rem;", st$msg)
   })
   min_cor_d <- shiny::debounce(shiny::reactive(input$min_cor), 400)
   space_plot <- shiny::reactive({
@@ -1120,20 +1151,34 @@ app_server <- function(input, output, session) {
 
   # ---- 6. metrics --------------------------------------------------------------
   shiny::observe({
-    ch <- c("FUn", "FSp", if (!is.null(iucn_vec())) "FUSE")
+    ch <- if (!is.null(rv$metrics)) intersect(c("FUn", "FSp", "FUSE"), names(rv$metrics)) else
+      c("FUn", "FSp", if (!is.null(iucn_vec())) "FUSE")
     shiny::updateSelectInput(session, "metric", choices = ch, selected = shiny::isolate(input$metric))
   })
   shiny::observeEvent(input$run_metrics, {
     shiny::req(rv$spaces)
+    if (is.null(iucn_vec()))
+      shiny::showNotification(paste("No usable IUCN column: FUn and FSp only",
+                                    "(FUSE and extinction scenarios need IUCN categories, see tab 1)."),
+                              type = "warning", duration = 8)
     rv$metrics <- tryCatch(shiny::withProgress(message = "Species metrics", value = 0.3,
-                             species_metrics_all(rv$spaces, n_axes = n_axes_val(), k = input$k_nn,
-                                                 iucn = iucn_vec())),
+                             withCallingHandlers(
+                               species_metrics_all(rv$spaces, n_axes = n_axes_val(), k = input$k_nn,
+                                                   iucn = iucn_vec()),
+                               warning = function(w) {
+                                 shiny::showNotification(conditionMessage(w), type = "warning", duration = 10)
+                                 invokeRestart("muffleWarning")
+                               })),
                            error = function(e) { notify_error(e); NULL })
   })
   shiny::observeEvent(input$run_ext, {
     shiny::req(rv$spaces)
     iu <- iucn_vec()
-    if (is.null(iu)) { shiny::showNotification("Choose the IUCN column in tab 1.", type = "warning"); return() }
+    if (is.null(iu)) {
+      shiny::showNotification(paste("Extinction scenarios need a column of IUCN categories (LC, NT, VU, EN, CR, DD):",
+                                    "select it in tab 1."), type = "warning", duration = 8)
+      return()
+    }
     rv$extinction <- tryCatch(shiny::withProgress(message = "Extinction scenarios", value = 0.3,
       extinction_scenarios(rv$spaces, iu, steps = input$ext_steps, n_axes = n_axes_val(),
                            hull_axes = if (is.null(input$grp_hull_axes)) 4 else input$grp_hull_axes,
@@ -1489,7 +1534,7 @@ app_server <- function(input, output, session) {
     sp_all <- c(default_spaces(rv$traits), rv$custom)
     list(data_file = data_name(), trait_info_file = "trait_info.csv",
          species_col = input$species_col, records = !is.null(rec_map()),
-         iucn_col = if (isTRUE(nzchar(input$iucn_col))) input$iucn_col else NULL,
+         iucn_col = if (isTRUE(nzchar(input$iucn_col)) && input$iucn_col %in% names(raw())) input$iucn_col else NULL,
          group_col = if (identical(input$grp_src, "binary") && length(input$grp_bin_cols)) input$grp_bin_cols else
            if (isTRUE(nzchar(input$grp_col)) && !identical(input$grp_src, "simulate")) input$grp_col else NULL,
          group_none = if (identical(input$grp_src, "binary")) trimws(input$grp_none),

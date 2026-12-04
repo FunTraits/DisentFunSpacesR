@@ -69,7 +69,10 @@ iucn_probabilities <- function() {
 #' @param iucn Optional named character vector of IUCN categories (names =
 #'   species) or a data frame with columns `species` and `iucn`. When
 #'   supplied, FUSE = log(1 + P x FSp + P x FUn) is added, with P from
-#'   `probabilities`.
+#'   `probabilities`. Without IUCN categories (`NULL`), only FUn and FSp
+#'   are returned; species whose category is missing or not recognised get
+#'   FUSE = NA (with a warning), and FUSE is dropped (with a warning) when
+#'   no category is recognised.
 #' @param probabilities Named vector of extinction probabilities per
 #'   category.
 #' @return Long data frame: `space`, `species`, `FUn`, `FSp` (+ `iucn`,
@@ -83,9 +86,25 @@ species_metrics_all <- function(spaces, n_axes = NULL, k = 5, iucn = NULL,
     cbind(space = nm, m, stringsAsFactors = FALSE)
   }))
   if (!is.null(iucn)) {
-    out$iucn <- toupper(trimws(unname(iucn[out$species])))
-    out$P <- unname(probabilities[out$iucn])
-    out$FUSE <- log(1 + out$P * out$FSp + out$P * out$FUn)
+    if (is.null(names(iucn))) stop("'iucn' must be named by species.", call. = FALSE)
+    cat <- toupper(trimws(unname(as.character(iucn[out$species]))))
+    ok <- !is.na(cat) & cat %in% names(probabilities)
+    if (!any(ok)) {
+      warning("No species has a recognised IUCN category (",
+              paste(names(probabilities), collapse = ", "),
+              "): FUSE is not computed; FUn and FSp are unaffected. Check the IUCN column.",
+              call. = FALSE)
+    } else {
+      bad <- unique(out$species[!ok])
+      if (length(bad))
+        warning(length(bad), " species without a recognised IUCN category (missing or not one of ",
+                paste(names(probabilities), collapse = ", "), "; e.g. ",
+                paste(utils::head(bad, 3), collapse = ", "), "): FUSE = NA for them.",
+                call. = FALSE)
+      out$iucn <- cat
+      out$P <- unname(probabilities[cat])
+      out$FUSE <- log(1 + out$P * out$FSp + out$P * out$FUn)
+    }
   }
   out
 }
@@ -107,7 +126,11 @@ species_metrics_all <- function(spaces, n_axes = NULL, k = 5, iucn = NULL,
 #'   it larger than twice the requested proportion).
 #' @export
 compare_metrics <- function(metrics, metric = "FUn", top = 0.1) {
-  if (!metric %in% names(metrics)) stop("Metric '", metric, "' not found.")
+  if (!metric %in% names(metrics))
+    stop("Metric '", metric, "' not found", if (identical(metric, "FUSE"))
+      " (FUSE needs a column of IUCN categories)", ".", call. = FALSE)
+  if (all(is.na(metrics[[metric]])))
+    stop("Metric '", metric, "' is NA for every species.", call. = FALSE)
   sps <- unique(metrics$space)
   wide <- lapply(sps, function(s) {
     m <- metrics[metrics$space == s, ]

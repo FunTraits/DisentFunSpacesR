@@ -30,7 +30,8 @@ if (PARAMS$missing == "drop") {
                           n_phylo_axes = PARAMS$n_phylo_axes, ntree = PARAMS$ntree,
                           seed = PARAMS$seed, verbose = FALSE)
   oob <- traits$imputation$oob
-  save_table(data.frame(error = names(oob), value = unname(oob)), "TableS2_imputation_error")
+  if (length(oob) && !is.null(names(oob)))  # NA (unnamed) when there was nothing to impute
+    save_table(data.frame(error = names(oob), value = unname(oob)), "TableS2_imputation_error")
 }
 
 missing_after <- trait_summary(traits)[, c("trait", "pct_missing")]

@@ -49,7 +49,8 @@ analysis_script <- function(p) {
               as.integer(p$n_phylo_axes), as.integer(p$ntree), p$seed))
   )
   iucn_code <- if (!is.null(p$iucn_col)) {
-    sprintf('iucn <- setNames(traits_raw[["%s"]], traits_raw[["%s"]])', p$iucn_col, p$species_col)
+    sprintf('iucn <- if ("%s" %%in%% names(traits_raw)) setNames(traits_raw[["%s"]], traits_raw[["%s"]]) else NULL',
+            p$iucn_col, p$iucn_col, p$species_col)
   } else "iucn <- NULL"
   nax <- if (is.null(p$n_axes)) "NULL" else as.character(p$n_axes)
   gcol <- if (!is.null(p$group_col)) p$group_col else p$status_col

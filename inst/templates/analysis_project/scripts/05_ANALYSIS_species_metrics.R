@@ -11,6 +11,10 @@ source("scripts/00_START_GeneralScript.R")
 
 spaces <- read_object("spaces")
 iucn <- species_vector(read_traits_table(), PARAMS$iucn_col)
+if (is.null(iucn))
+  message(if (is.null(PARAMS$iucn_col)) "No IUCN column (PARAMS$iucn_col = NULL)" else
+            sprintf("IUCN column '%s' not found in the trait table", PARAMS$iucn_col),
+          ": FUn and FSp only (no FUSE, no extinction scenarios).")
 metrics <- species_metrics_all(spaces, n_axes = PARAMS$n_axes, k = PARAMS$k, iucn = iucn)
 save_object(metrics, "metrics")
 save_table(metrics, "TableS5_species_metrics")
