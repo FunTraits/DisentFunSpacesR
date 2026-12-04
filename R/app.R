@@ -640,12 +640,18 @@ app_ui <- function() {
 # Server
 # ---------------------------------------------------------------------------
 app_server <- function(input, output, session) {
+  sh <- shiny::tags
   rv <- shiny::reactiveValues(ti = NULL, traits = NULL, traits_final = NULL, spaces = NULL,
                               cmp = NULL, metrics = NULL, groups = NULL, grp_set = NULL,
                               extinction = NULL, covariate = NULL,
                               custom = list(), ti_version = 0, spaces_version = 0,
                               valid_msg = NULL, missing_msg = NULL, phylo_name = NULL)
   notify_error <- function(e) shiny::showNotification(conditionMessage(e), type = "error", duration = 10)
+  # blocking warning window (must be closed by the user)
+  warn_modal <- function(title, ...) shiny::showModal(shiny::modalDialog(
+    title = sh$span(style = "color: #b45309;", shiny::icon("triangle-exclamation"), " ", title),
+    sh$div(style = "font-size: 1rem;", ...),
+    easyClose = TRUE, footer = shiny::modalButton("OK")))
   sig3 <- function(t) { num <- vapply(t, is.numeric, logical(1)); t[num] <- lapply(t[num], signif, 3); t }
   dt_page <- function(t) DT::datatable(sig3(t), rownames = FALSE,
                                        options = list(pageLength = 10, scrollX = TRUE))
@@ -1157,26 +1163,34 @@ app_server <- function(input, output, session) {
   })
   shiny::observeEvent(input$run_metrics, {
     shiny::req(rv$spaces)
-    if (is.null(iucn_vec()))
-      shiny::showNotification(paste("No usable IUCN column: FUn and FSp only",
-                                    "(FUSE and extinction scenarios need IUCN categories, see tab 1)."),
-                              type = "warning", duration = 8)
+    warns <- character(0)
     rv$metrics <- tryCatch(shiny::withProgress(message = "Species metrics", value = 0.3,
                              withCallingHandlers(
                                species_metrics_all(rv$spaces, n_axes = n_axes_val(), k = input$k_nn,
                                                    iucn = iucn_vec()),
                                warning = function(w) {
-                                 shiny::showNotification(conditionMessage(w), type = "warning", duration = 10)
+                                 warns <<- c(warns, conditionMessage(w))
                                  invokeRestart("muffleWarning")
                                })),
                            error = function(e) { notify_error(e); NULL })
+    st <- iucn_status()
+    if (is.null(iucn_vec()) || length(warns))
+      warn_modal("IUCN categories",
+        sh$p(if (!is.null(st)) st$msg else
+               "No usable IUCN column: only FUn and FSp were computed."),
+        lapply(setdiff(warns, if (!is.null(st)) st$msg), sh$p),
+        sh$p(style = "color: #555; font-size: 0.9rem;",
+             "FUSE and the extinction scenarios need a column of IUCN categories",
+             " (LC, NT, VU, EN, CR, DD), selected in tab 1 (Data)."))
   })
   shiny::observeEvent(input$run_ext, {
     shiny::req(rv$spaces)
     iu <- iucn_vec()
     if (is.null(iu)) {
-      shiny::showNotification(paste("Extinction scenarios need a column of IUCN categories (LC, NT, VU, EN, CR, DD):",
-                                    "select it in tab 1."), type = "warning", duration = 8)
+      warn_modal("Extinction scenarios unavailable",
+        sh$p(if (!is.null(iucn_status())) iucn_status()$msg else "No usable IUCN column."),
+        sh$p("Extinction scenarios need a column of IUCN categories (LC, NT, VU, EN, CR, DD),",
+             " selected in tab 1 (Data)."))
       return()
     }
     rv$extinction <- tryCatch(shiny::withProgress(message = "Extinction scenarios", value = 0.3,
